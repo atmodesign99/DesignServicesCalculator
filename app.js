@@ -14,28 +14,32 @@ const defaultExpenses = [
   { title: 'سایر', amount: 0, enabled: false },
 ];
 
-let state = {
-  clientName: '',
-  projectName: '',
-  category: 'همه',
-  serviceSearch: '',
-  serviceCode: 'UI-001',
-  quantity: 1,
-  services: [{ code: 'UI-001', quantity: 1 }],
-  currentDollar: SETTINGS.currentDollar,
-  discount: 0,
-  coefficients: {
-    customerType: 'small',
-    complexity: 'medium',
-    urgency: 'normal',
-    designerLevel: 'standard',
-    rights: 'limited',
-    revisions: '2',
-    risk: 'medium',
-    mode: 'igds',
-  },
-  expenses: structuredCloneSafe(defaultExpenses),
-};
+function createDefaultState() {
+  return {
+    clientName: '',
+    projectName: '',
+    category: 'همه',
+    serviceSearch: '',
+    serviceCode: 'UI-001',
+    quantity: 1,
+    services: [],
+    currentDollar: SETTINGS.currentDollar,
+    discount: 0,
+    coefficients: {
+      customerType: 'small',
+      complexity: 'medium',
+      urgency: 'normal',
+      designerLevel: 'standard',
+      rights: 'limited',
+      revisions: '2',
+      risk: 'low',
+      mode: 'igds',
+    },
+    expenses: structuredCloneSafe(defaultExpenses),
+  };
+}
+
+let state = createDefaultState();
 
 let latestCalculation = null;
 
@@ -81,7 +85,7 @@ function loadState() {
         expenses: Array.isArray(saved.expenses) ? saved.expenses : structuredCloneSafe(defaultExpenses),
       };
 
-      if (!Array.isArray(state.services) || !state.services.length) {
+      if (!Array.isArray(saved.services)) {
         const code = saved.serviceCode || state.serviceCode || 'UI-001';
         const quantity = clampNumber(saved.quantity, 0.1, 99999, 1);
         state.services = [{ code, quantity }];
@@ -98,7 +102,7 @@ function normalizeServiceLines(services) {
   const cleaned = (Array.isArray(services) ? services : [])
     .filter((line) => validCodes.has(line.code))
     .map((line) => ({ code: line.code, quantity: clampNumber(line.quantity, 0.1, 99999, 1) }));
-  return cleaned.length ? cleaned : [{ code: 'UI-001', quantity: 1 }];
+  return cleaned;
 }
 
 function saveState() {
@@ -136,13 +140,21 @@ function initFormValues() {
 }
 
 function bindEvents() {
-  $('#clientName').addEventListener('input', (event) => updateState('clientName', event.target.value));
-  $('#projectName').addEventListener('input', (event) => updateState('projectName', event.target.value));
+  $('#clientName').addEventListener('input', (event) => {
+    event.target.removeAttribute('aria-invalid');
+    updateState('clientName', event.target.value);
+  });
+  $('#projectName').addEventListener('input', (event) => {
+    event.target.removeAttribute('aria-invalid');
+    updateState('projectName', event.target.value);
+  });
   $('#quantity').addEventListener('input', (event) => {
-    state.quantity = clampNumber(event.target.value, 0.1, 9999, 1);
+    state.quantity = clampAndSyncInput(event.target, 0.1, 9999, 1);
     saveState();
   });
-  $('#currentDollar').addEventListener('input', (event) => updateState('currentDollar', clampNumber(event.target.value, 1, 999999999, SETTINGS.currentDollar)));
+  $('#currentDollar').addEventListener('input', (event) => {
+    updateState('currentDollar', clampAndSyncInput(event.target, 1, 999999999, SETTINGS.currentDollar));
+  });
   $('#discount').addEventListener('input', (event) => {
     state.discount = clampNumber(event.target.value, 0, 30, 0);
     $('#discountLabel').textContent = `${formatNumber(state.discount, 0)}٪`;
@@ -170,6 +182,7 @@ function bindEvents() {
   $('#clearArchiveBtn').addEventListener('click', clearArchive);
   $('#copyInvoiceBtn').addEventListener('click', copyInvoiceText);
   $('#printBtn').addEventListener('click', () => window.print());
+  $('#resetCalculatorBtn').addEventListener('click', resetCalculator);
 }
 
 function updateState(key, value) {
@@ -186,6 +199,13 @@ function clampNumber(value, min, max, fallback) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(Math.max(n, min), max);
+}
+
+function clampAndSyncInput(input, min, max, fallback) {
+  const value = clampNumber(input.value, min, max, fallback);
+  input.value = value;
+  input.removeAttribute('aria-invalid');
+  return value;
 }
 
 function updateServiceOptions(selectFirst = false) {
@@ -232,8 +252,8 @@ function renderSelectedServices() {
   state.services = normalizeServiceLines(state.services);
   const lines = getServiceLines();
 
-  host.innerHTML = lines
-    .map(
+  host.innerHTML = lines.length
+    ? lines.map(
       (line, index) => `
         <div class="service-line" data-service-index="${index}">
           <div class="service-line-main">
@@ -242,13 +262,13 @@ function renderSelectedServices() {
           </div>
           <label class="service-line-qty">
             <span>تعداد</span>
-            <input type="number" min="0.1" step="0.1" value="${line.quantity}" data-service-quantity />
+            <input type="number" min="0.1" step="0.1" value="${line.quantity}" aria-label="تعداد ${escapeHtml(line.tariff.service)}" data-service-quantity />
           </label>
           <div class="service-line-total">${formatMoney(line.basePrice)}</div>
-          <button class="icon-btn" type="button" title="حذف خدمت" data-remove-service>×</button>
+          <button class="icon-btn" type="button" title="حذف خدمت" aria-label="حذف خدمت ${escapeHtml(line.tariff.service)}" data-remove-service>×</button>
         </div>`
-    )
-    .join('');
+    ).join('')
+    : '<p class="empty-state">هنوز خدمتی انتخاب نشده است.</p>';
 
   host.querySelectorAll('.service-line').forEach((row) => {
     const index = Number(row.dataset.serviceIndex);
@@ -287,10 +307,6 @@ function updateServiceQuantity(index, value) {
 }
 
 function removeSelectedService(index) {
-  if (state.services.length <= 1) {
-    showToast('حداقل یک خدمت باید در پروژه بماند.');
-    return;
-  }
   state.services.splice(index, 1);
   renderSelectedServices();
   persistAndCalculate();
@@ -308,11 +324,11 @@ function renderCoefficientControls() {
             <span class="control-title">${escapeHtml(group.label)}</span>
             <span class="factor-chip" data-factor-chip="${key}">×${selected.factor.toFixed(2)}</span>
           </div>
-          <div class="segmented ${gridClass}">
+          <div class="segmented ${gridClass}" role="group" aria-label="${escapeHtml(group.label)}">
             ${group.options
               .map(
                 (option) => `
-                  <button type="button" class="option-btn ${option.value === selected.value ? 'active' : ''}" data-control-key="${key}" data-control-value="${option.value}">
+                  <button type="button" class="option-btn ${option.value === selected.value ? 'active' : ''}" aria-pressed="${option.value === selected.value}" data-control-key="${key}" data-control-value="${option.value}">
                     ${escapeHtml(option.label)}
                   </button>`
               )
@@ -338,7 +354,9 @@ function updateCoefficientControl(key) {
   const group = COEFFICIENTS[key];
   const selected = group.options.find((option) => option.value === state.coefficients[key]) || group.options[0];
   $$(`[data-control-key="${key}"]`).forEach((button) => {
-    button.classList.toggle('active', button.dataset.controlValue === selected.value);
+    const isSelected = button.dataset.controlValue === selected.value;
+    button.classList.toggle('active', isSelected);
+    button.setAttribute('aria-pressed', String(isSelected));
   });
   const chip = $(`[data-factor-chip="${key}"]`);
   const hint = $(`[data-control-hint="${key}"]`);
@@ -353,11 +371,11 @@ function renderExpenses() {
       (expense, index) => `
         <div class="expense-row ${expense.enabled ? 'enabled' : ''}" data-expense-index="${index}">
           <label class="checkbox-wrap" title="محاسبه شود؟">
-            <input type="checkbox" ${expense.enabled ? 'checked' : ''} data-expense-field="enabled" />
+            <input type="checkbox" aria-label="محاسبه هزینه ${escapeHtml(expense.title)}" ${expense.enabled ? 'checked' : ''} data-expense-field="enabled" />
           </label>
-          <input type="text" value="${escapeHtml(expense.title)}" placeholder="عنوان هزینه" data-expense-field="title" />
-          <input type="number" value="${Number(expense.amount) || 0}" min="0" step="100000" placeholder="مبلغ" data-expense-field="amount" />
-          <button class="icon-btn" type="button" title="حذف" data-remove-expense>×</button>
+          <input type="text" value="${escapeHtml(expense.title)}" placeholder="عنوان هزینه" aria-label="عنوان هزینه ${index + 1}" data-expense-field="title" />
+          <input type="number" value="${Number(expense.amount) || 0}" min="0" step="100000" placeholder="مبلغ" aria-label="مبلغ هزینه ${escapeHtml(expense.title)}" data-expense-field="amount" />
+          <button class="icon-btn" type="button" title="حذف" aria-label="حذف هزینه ${escapeHtml(expense.title)}" data-remove-expense>×</button>
         </div>`
     )
     .join('');
@@ -377,7 +395,7 @@ function updateExpense(index, input) {
   if (!state.expenses[index]) return;
   if (field === 'enabled') state.expenses[index][field] = input.checked;
   if (field === 'title') state.expenses[index][field] = input.value;
-  if (field === 'amount') state.expenses[index][field] = clampNumber(input.value, 0, 999999999999, 0);
+  if (field === 'amount') state.expenses[index][field] = clampAndSyncInput(input, 0, 999999999999, 0);
   const row = input.closest('.expense-row');
   if (row) row.classList.toggle('enabled', Boolean(state.expenses[index].enabled));
   persistAndCalculate();
@@ -426,10 +444,14 @@ function calculate() {
   const discountPercent = clampNumber(state.discount, 0, 30, 0) / 100;
   const discountAmount = designBeforeDiscount * discountPercent;
   const designAfterDiscount = designBeforeDiscount - discountAmount;
-  const expensesTotal = state.expenses.reduce((sum, expense) => sum + (expense.enabled ? Number(expense.amount) || 0 : 0), 0);
+  const expensesTotal = state.expenses.reduce(
+    (sum, expense) => sum + (expense.enabled ? clampNumber(expense.amount, 0, 999999999999, 0) : 0),
+    0
+  );
   const beforeMinimum = designAfterDiscount + expensesTotal;
-  const minimumApplied = beforeMinimum < SETTINGS.minProjectFee;
-  const beforeRounding = Math.max(beforeMinimum, SETTINGS.minProjectFee);
+  const hasBillableItems = serviceLines.length > 0 || expensesTotal > 0;
+  const minimumApplied = hasBillableItems && beforeMinimum < SETTINGS.minProjectFee;
+  const beforeRounding = hasBillableItems ? Math.max(beforeMinimum, SETTINGS.minProjectFee) : 0;
   const finalPrice = Math.round(beforeRounding / SETTINGS.roundTo) * SETTINGS.roundTo;
   const payments = {
     advance: finalPrice * SETTINGS.payments.advance,
@@ -437,9 +459,11 @@ function calculate() {
     final: finalPrice * SETTINGS.payments.final,
   };
 
-  const serviceSummary = serviceLines.length === 1
-    ? serviceLines[0].tariff.service
-    : `${formatNumber(serviceLines.length, 0)} خدمت انتخاب‌شده`;
+  const serviceSummary = serviceLines.length === 0
+    ? 'بدون خدمت انتخاب‌شده'
+    : serviceLines.length === 1
+      ? serviceLines[0].tariff.service
+      : `${formatNumber(serviceLines.length, 0)} خدمت انتخاب‌شده`;
 
   return {
     serviceLines,
@@ -509,7 +533,7 @@ function renderInvoice(calc) {
   $('#invoiceProject').textContent = state.projectName || '—';
   $('#invoiceDate').textContent = todayFa();
 
-  const serviceRows = calc.serviceLines
+  const serviceRows = calc.serviceLines.length ? calc.serviceLines
     .map(
       (line) => `
         <tr>
@@ -519,7 +543,13 @@ function renderInvoice(calc) {
           <td>${formatMoney(line.basePrice)}</td>
         </tr>`
     )
-    .join('');
+    .join('') : `
+      <tr>
+        <td>خدمتی انتخاب نشده است</td>
+        <td>—</td>
+        <td>—</td>
+        <td>${formatMoney(0)}</td>
+      </tr>`;
 
   $('#invoiceServicesBody').innerHTML = `
     ${serviceRows}
@@ -543,6 +573,17 @@ function renderInvoice(calc) {
 }
 
 function archiveCurrentEstimate() {
+  const missingInput = !state.clientName.trim()
+    ? $('#clientName')
+    : !state.projectName.trim()
+      ? $('#projectName')
+      : null;
+  if (missingInput) {
+    missingInput.setAttribute('aria-invalid', 'true');
+    missingInput.focus();
+    showToast('نام مشتری و نام پروژه را کامل کن.');
+    return;
+  }
   const calc = latestCalculation || calculate();
   const archive = getArchive();
   archive.unshift({
@@ -600,11 +641,33 @@ function renderArchive() {
 }
 
 function clearArchive() {
-  if (!confirm('آرشیو قیمت‌ها پاک شود؟')) return;
+  if (!getArchive().length) {
+    showToast('آرشیو خالی است.');
+    return;
+  }
+  const button = $('#clearArchiveBtn');
+  if (!clearArchive.confirming) {
+    clearArchive.confirming = true;
+    button.textContent = 'برای حذف دوباره کلیک کن';
+    button.setAttribute('aria-label', 'تأیید پاک کردن آرشیو');
+    showToast('برای پاک کردن آرشیو، دوباره کلیک کن.');
+    clearTimeout(clearArchive.timer);
+    clearArchive.timer = setTimeout(resetClearArchiveButton, 4000);
+    return;
+  }
   localStorage.removeItem(ARCHIVE_KEY);
   localStorage.removeItem(LEGACY_ARCHIVE_KEY);
   renderArchive();
+  resetClearArchiveButton();
   showToast('آرشیو پاک شد.');
+}
+
+function resetClearArchiveButton() {
+  clearArchive.confirming = false;
+  const button = $('#clearArchiveBtn');
+  if (!button) return;
+  button.textContent = 'پاک کردن آرشیو';
+  button.removeAttribute('aria-label');
 }
 
 function exportArchiveCsv() {
@@ -627,9 +690,9 @@ function exportArchiveCsv() {
 
 function copyInvoiceText() {
   const calc = latestCalculation || calculate();
-  const serviceText = calc.serviceLines
+  const serviceText = calc.serviceLines.length ? calc.serviceLines
     .map((line) => `- ${line.tariff.service} × ${formatNumber(line.quantity)} ${line.tariff.unit}: ${formatMoney(line.basePrice)}`)
-    .join('\n');
+    .join('\n') : '—';
   const text = `پیش‌فاکتور خدمات طراحی گرافیک\n\nمشتری: ${state.clientName || '—'}\nپروژه: ${state.projectName || '—'}\n\nخدمات:\n${serviceText}\n\nجمع تعرفه پایه: ${formatMoney(calc.basePrice)}\nهزینه طراحی پس از ضرایب و تخفیف: ${formatMoney(calc.designAfterDiscount)}\nهزینه ابزار و ملزومات: ${formatMoney(calc.expensesTotal)}\nقیمت نهایی: ${formatMoney(calc.finalPrice)}\n\nبرنامه پرداخت:\nپیش‌پرداخت ۵۰٪: ${formatMoney(calc.payments.advance)}\nپرداخت میانی ۳۰٪: ${formatMoney(calc.payments.mid)}\nتسویه نهایی ۲۰٪: ${formatMoney(calc.payments.final)}\n\nتوضیح: این مبلغ بر اساس تعرفه پایه، ضرایب پروژه و هزینه‌های مستقیم محاسبه شده است.`;
   navigator.clipboard
     .writeText(text)
@@ -657,6 +720,22 @@ function downloadTextFile(filename, text, type) {
 function cryptoRandomId() {
   if (window.crypto?.randomUUID) return window.crypto.randomUUID();
   return `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function resetCalculator() {
+  resetClearArchiveButton();
+  state = createDefaultState();
+  latestCalculation = null;
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(LEGACY_STORAGE_KEY);
+  initFormValues();
+  renderCoefficientControls();
+  renderExpenses();
+  renderSelectedServices();
+  updateServiceOptions();
+  calculateAndRender();
+  $('#clientName').focus();
+  showToast('محاسبه جدید آماده است.');
 }
 
 function showToast(message) {

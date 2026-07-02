@@ -734,6 +734,20 @@ select {
   opacity: 1;
 }
 
+.empty-state {
+  margin: 0;
+  padding: 18px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
 @media (max-width: 1180px) {
   .layout {
     grid-template-columns: 1fr;

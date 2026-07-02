@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="ماشین‌حساب قیمت‌گذاری خدمات طراحی گرافیک بر پایه نرخ‌نامه و ضرایب پروژه" />
+    <link rel="icon" href="data:," />
     <title>ماشین‌حساب قیمت‌گذاری طراحی گرافیک</title>
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -16,6 +17,7 @@
             <span>Graphic Pricing</span>
           </div>
           <div class="top-actions">
+            <button class="ghost" id="resetCalculatorBtn" type="button">محاسبه جدید</button>
             <button class="ghost" id="saveEstimateBtn" type="button">ثبت در آرشیو</button>
             <button class="ghost" id="copyInvoiceBtn" type="button">کپی پیش‌فاکتور</button>
             <button class="primary" id="printBtn" type="button">چاپ / PDF</button>
@@ -49,11 +51,11 @@
             <div class="field-grid two">
               <label class="field">
                 <span>نام مشتری</span>
-                <input id="clientName" type="text" placeholder="مثلاً آرژان" autocomplete="off" />
+                <input id="clientName" type="text" placeholder="مثلاً آرژان" autocomplete="off" required />
               </label>
               <label class="field">
                 <span>نام پروژه</span>
-                <input id="projectName" type="text" placeholder="مثلاً طراحی وب‌سایت ساده" autocomplete="off" />
+                <input id="projectName" type="text" placeholder="مثلاً طراحی وب‌سایت ساده" autocomplete="off" required />
               </label>
             </div>
 
@@ -238,7 +240,7 @@
       </main>
     </div>
 
-    <div class="toast" id="toast"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <script src="data.js"></script>
     <script src="app.js"></script>
