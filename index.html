@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="ماشین‌حساب قیمت‌گذاری خدمات طراحی گرافیک بر پایه نرخ‌نامه و ضرایب پروژه" />
+    <title>ماشین‌حساب قیمت‌گذاری طراحی گرافیک</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hero no-print">
+        <nav class="topbar">
+          <div class="brand">
+            <span class="brand-mark">●</span>
+            <span>Graphic Pricing</span>
+          </div>
+          <div class="top-actions">
+            <button class="ghost" id="saveEstimateBtn" type="button">ثبت در آرشیو</button>
+            <button class="ghost" id="copyInvoiceBtn" type="button">کپی پیش‌فاکتور</button>
+            <button class="primary" id="printBtn" type="button">چاپ / PDF</button>
+          </div>
+        </nav>
+        <div class="hero-grid">
+          <div>
+            <p class="eyebrow">نسخه استاتیک، بدون بک‌اند</p>
+            <h1>ماشین‌حساب قیمت‌گذاری خدمات طراحی گرافیک</h1>
+            <p class="hero-text">خدمت را انتخاب کن، ضرایب پروژه را تنظیم کن، هزینه ابزارها را اضافه کن و خروجی آماده پیش‌فاکتور بگیر.</p>
+          </div>
+          <div class="hero-card">
+            <span>قیمت نهایی گرد شده</span>
+            <strong id="heroFinalPrice">۰ تومان</strong>
+            <small id="heroSubtitle">بر اساس تنظیمات فعلی پروژه</small>
+          </div>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="workspace no-print">
+          <section class="panel project-panel">
+            <div class="section-head">
+              <div>
+                <span class="step">۱</span>
+                <h2>اطلاعات پروژه</h2>
+              </div>
+              <p>حداقل ورودی لازم برای شروع محاسبه.</p>
+            </div>
+
+            <div class="field-grid two">
+              <label class="field">
+                <span>نام مشتری</span>
+                <input id="clientName" type="text" placeholder="مثلاً آرژان" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>نام پروژه</span>
+                <input id="projectName" type="text" placeholder="مثلاً طراحی وب‌سایت ساده" autocomplete="off" />
+              </label>
+            </div>
+
+            <div class="field-grid two">
+              <label class="field">
+                <span>دسته خدمت</span>
+                <select id="categorySelect"></select>
+              </label>
+              <label class="field">
+                <span>جست‌وجوی خدمت</span>
+                <input id="serviceSearch" type="search" placeholder="بسته‌بندی، وب‌سایت، سوشال..." autocomplete="off" />
+              </label>
+            </div>
+
+            <div class="add-service-card">
+              <label class="field service-picker">
+                <span>انتخاب خدمت</span>
+                <select id="serviceSelect"></select>
+                <small id="serviceNote" class="helper"></small>
+              </label>
+              <label class="field quantity-picker">
+                <span>تعداد</span>
+                <input id="quantity" type="number" min="0.1" step="0.1" value="1" />
+              </label>
+              <button class="primary add-service-btn" id="addServiceBtn" type="button">+ افزودن خدمت</button>
+            </div>
+
+            <div class="selected-services-card">
+              <div class="mini-head">
+                <strong>خدمات انتخاب‌شده</strong>
+                <span id="servicesTotalLabel">۰ تومان</span>
+              </div>
+              <div class="selected-services-list" id="selectedServicesList"></div>
+              <p class="hint">ضرایب پروژه روی جمع تعرفه پایه همه خدمات اعمال می‌شود.</p>
+            </div>
+
+            <div class="field-grid two">
+              <label class="field">
+                <span>دلار روز</span>
+                <input id="currentDollar" type="number" min="1" step="1000" />
+              </label>
+              <label class="field">
+                <span>تخفیف نهایی</span>
+                <div class="discount-row">
+                  <input id="discount" type="range" min="0" max="30" step="1" value="0" />
+                  <strong id="discountLabel">۰٪</strong>
+                </div>
+              </label>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="step">۲</span>
+                <h2>ضرایب پروژه</h2>
+              </div>
+              <p>فقط متغیرهایی که اثر واقعی روی قیمت دارند.</p>
+            </div>
+            <div class="controls-grid" id="coefficientsHost"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="step">۳</span>
+                <h2>ابزار و ملزومات پروژه</h2>
+              </div>
+              <button class="small-btn" id="addExpenseBtn" type="button">+ افزودن هزینه</button>
+            </div>
+            <div class="expense-list" id="expenseList"></div>
+            <p class="hint">فقط هزینه‌هایی که تیک دارند به قیمت نهایی اضافه می‌شوند.</p>
+          </section>
+
+          <section class="panel archive-panel">
+            <div class="section-head">
+              <div>
+                <span class="step">۴</span>
+                <h2>آرشیو قیمت‌ها</h2>
+              </div>
+              <div class="inline-actions">
+                <button class="small-btn" id="exportCsvBtn" type="button">خروجی CSV</button>
+                <button class="small-btn danger" id="clearArchiveBtn" type="button">پاک کردن آرشیو</button>
+              </div>
+            </div>
+            <div class="archive-table-wrap">
+              <table class="archive-table">
+                <thead>
+                  <tr>
+                    <th>تاریخ</th>
+                    <th>مشتری</th>
+                    <th>پروژه</th>
+                    <th>خدمت</th>
+                    <th>قیمت نهایی</th>
+                  </tr>
+                </thead>
+                <tbody id="archiveBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <aside class="summary no-print">
+          <section class="result-card final-card">
+            <span>قیمت نهایی</span>
+            <strong id="finalPrice">۰ تومان</strong>
+            <small id="minFeeBadge">حداقل قیمت اعمال نشده</small>
+          </section>
+
+          <section class="result-card">
+            <h3>برنامه پرداخت</h3>
+            <div class="payment-row"><span>پیش‌پرداخت ۵۰٪</span><strong id="advancePayment">۰</strong></div>
+            <div class="payment-row"><span>پرداخت میانی ۳۰٪</span><strong id="midPayment">۰</strong></div>
+            <div class="payment-row"><span>تسویه نهایی ۲۰٪</span><strong id="finalPayment">۰</strong></div>
+          </section>
+
+          <section class="result-card">
+            <h3>ریز محاسبه</h3>
+            <dl class="calc-breakdown" id="breakdown"></dl>
+          </section>
+
+          <section class="result-card insight">
+            <h3>یادداشت</h3>
+            <p>این عدد هزینه طراحی است. اجرا، کدنویسی، چاپ، تولید محتوا، خرید پلاگین، هاست و هزینه‌های شخص ثالث فقط وقتی حساب می‌شوند که در بخش ابزار تیک خورده باشند.</p>
+          </section>
+        </aside>
+
+        <section class="invoice-area" id="invoiceArea">
+          <article class="invoice-card" id="invoiceCard">
+            <div class="invoice-head">
+              <div>
+                <p class="eyebrow">پیش‌فاکتور</p>
+                <h2>خدمات طراحی گرافیک</h2>
+              </div>
+              <div class="invoice-total">
+                <span>قیمت نهایی</span>
+                <strong id="invoiceTotal">۰ تومان</strong>
+              </div>
+            </div>
+
+            <div class="invoice-meta">
+              <div><span>مشتری</span><strong id="invoiceClient">—</strong></div>
+              <div><span>پروژه</span><strong id="invoiceProject">—</strong></div>
+              <div><span>تاریخ</span><strong id="invoiceDate">—</strong></div>
+            </div>
+
+            <table class="invoice-table">
+              <thead>
+                <tr>
+                  <th>شرح</th>
+                  <th>واحد</th>
+                  <th>تعداد</th>
+                  <th>مبلغ</th>
+                </tr>
+              </thead>
+              <tbody id="invoiceServicesBody">
+                <tr>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>۰ تومان</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3">جمع نهایی</td>
+                  <td id="invoiceFinal">۰ تومان</td>
+                </tr>
+              </tfoot>
+            </table>
+
+            <div class="payment-box">
+              <h3>برنامه پرداخت پیشنهادی</h3>
+              <div><span>پیش‌پرداخت ۵۰٪</span><strong id="invoiceAdvance">۰ تومان</strong></div>
+              <div><span>پرداخت میانی ۳۰٪</span><strong id="invoiceMid">۰ تومان</strong></div>
+              <div><span>تسویه نهایی ۲۰٪</span><strong id="invoicePayFinal">۰ تومان</strong></div>
+            </div>
+
+            <p class="invoice-note">توضیح: این پیش‌فاکتور بر اساس تعرفه پایه، ضرایب پروژه، نرخ دلار و هزینه‌های مستقیم ثبت‌شده محاسبه شده است. تولید محتوا، اجرای فنی، چاپ و هزینه‌های شخص ثالث در صورت عدم ذکر، شامل مبلغ نیست.</p>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
